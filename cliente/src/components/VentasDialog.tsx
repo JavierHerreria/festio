@@ -17,6 +17,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import DownloadIcon from '@mui/icons-material/Download';
 import api from '../utils/api';
+import { useReinicio } from '../utils/useReinicio';
 import { getStoredToken, getStoredUser } from '../utils/auth';
 import { getErrorMessage } from '../utils/errors';
 import { formatMoney } from '../utils/format';
@@ -267,24 +268,30 @@ export const VentasFestivalDialog = ({ festival, onClose }: VentasFestivalDialog
   const [error, setError] = useState<string | null>(null);
   const [descargando, setDescargando] = useState(false);
 
-  useEffect(() => {
-    if (!festival) return;
-    void cargar(festival.id_festival);
-  }, [festival?.id_festival]);
+  const idFestival = festival?.id_festival ?? null;
 
-  const cargar = async (id: number): Promise<void> => {
+  useReinicio(idFestival, () => {
     setCargando(true);
     setError(null);
-    try {
-      const res = await api.get<VentasResponse>('/festivales/ventas');
-      const encontrado = res.data.festivales.find((f) => f.id_festival === id) ?? null;
-      setDatos(encontrado);
-    } catch (err) {
-      setError(getErrorMessage(err, 'Error al cargar las ventas'));
-    } finally {
-      setCargando(false);
-    }
-  };
+  });
+
+  useEffect(() => {
+    if (idFestival === null) return;
+
+    const cargar = async (): Promise<void> => {
+      try {
+        const res = await api.get<VentasResponse>('/festivales/ventas');
+        const encontrado = res.data.festivales.find((f) => f.id_festival === idFestival) ?? null;
+        setDatos(encontrado);
+      } catch (err) {
+        setError(getErrorMessage(err, 'Error al cargar las ventas'));
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    void cargar();
+  }, [idFestival]);
 
   const handleDescargar = async (): Promise<void> => {
     if (!festival) return;
@@ -383,23 +390,27 @@ export const InformeGlobalDialog = ({ open, onClose }: InformeGlobalDialogProps)
   const [error, setError] = useState<string | null>(null);
   const [descargando, setDescargando] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    void cargar();
-  }, [open]);
-
-  const cargar = async (): Promise<void> => {
+  useReinicio(open ? 'abierto' : null, () => {
     setCargando(true);
     setError(null);
-    try {
-      const res = await api.get<VentasResponse>('/festivales/ventas');
-      setDatos(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err, 'Error al cargar el informe'));
-    } finally {
-      setCargando(false);
-    }
-  };
+  });
+
+  useEffect(() => {
+    if (!open) return;
+
+    const cargar = async (): Promise<void> => {
+      try {
+        const res = await api.get<VentasResponse>('/festivales/ventas');
+        setDatos(res.data);
+      } catch (err) {
+        setError(getErrorMessage(err, 'Error al cargar el informe'));
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    void cargar();
+  }, [open]);
 
   const handleDescargar = async (): Promise<void> => {
     if (!autorizadoComoEmpresa()) {

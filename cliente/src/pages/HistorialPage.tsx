@@ -244,11 +244,28 @@ const HistorialPage = () => {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroEvento>('todos');
+  // Momento con el que se separan los eventos futuros de los pasados
+  const [ahora, setAhora] = useState(() => Date.now());
   const [entradaRecargar, setEntradaRecargar] = useState<EntradaItem | null>(null);
   const [reembolsando, setReembolsando] = useState<number | null>(null);
   const [reembolsoMsg, setReembolsoMsg] = useState<{ tipo: 'success' | 'error'; texto: string } | null>(null);
 
   useEffect(() => {
+    const cargar = async (): Promise<void> => {
+      try {
+        const [perfilRes, historicoRes] = await Promise.all([
+          api.get<PerfilCliente>('/usuarios/me'),
+          api.get<{ compras: CompraHistorico[] }>('/abonos/historico'),
+        ]);
+        setPerfil(perfilRes.data);
+        setCompras(historicoRes.data.compras ?? []);
+      } catch (err) {
+        setError(getErrorMessage(err, 'Error al cargar el histórico'));
+      } finally {
+        setCargando(false);
+      }
+    };
+
     void cargar();
   }, []);
 
@@ -272,23 +289,6 @@ const HistorialPage = () => {
     }
   };
 
-  const cargar = async (): Promise<void> => {
-    setCargando(true);
-    setError(null);
-    try {
-      const [perfilRes, historicoRes] = await Promise.all([
-        api.get<PerfilCliente>('/usuarios/me'),
-        api.get<{ compras: CompraHistorico[] }>('/abonos/historico'),
-      ]);
-      setPerfil(perfilRes.data);
-      setCompras(historicoRes.data.compras ?? []);
-    } catch (err) {
-      setError(getErrorMessage(err, 'Error al cargar el histórico'));
-    } finally {
-      setCargando(false);
-    }
-  };
-
 
   // Aplana las compras en entradas individuales y las ordena por la fecha
   // de inicio del festival más próxima (asc). Las que no tengan festival
@@ -300,7 +300,6 @@ const HistorialPage = () => {
         items.push({ ...e, compra });
       });
     });
-    const ahora = Date.now();
     const filtrados = items.filter((it) => {
       if (filtro === 'todos') return true;
       const fin = it.compra.tipo_abono?.festival?.fecha_fin;
@@ -316,7 +315,7 @@ const HistorialPage = () => {
       if (!fb) return -1;
       return new Date(fa).getTime() - new Date(fb).getTime();
     });
-  }, [compras, filtro]);
+  }, [compras, filtro, ahora]);
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', py: { xs: 3, md: 4 } }}>
@@ -354,7 +353,7 @@ const HistorialPage = () => {
 
           <Select
             value={filtro}
-            onChange={(e) => setFiltro(e.target.value as FiltroEvento)}
+            onChange={(e) => { setFiltro(e.target.value as FiltroEvento); setAhora(Date.now()); }}
             size="small"
             sx={{ minWidth: 180, bgcolor: 'background.paper' }}
           >

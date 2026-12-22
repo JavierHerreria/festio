@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Avatar, Box, CircularProgress, Popover, Typography } from '@mui/material';
 import api from '../utils/api';
+import { useReinicio } from '../utils/useReinicio';
 import ArtistaDetallePopover, { type ArtistaDetalleInfo } from './ArtistaDetallePopover';
 import type { ArtistaVinculado } from '../types/api';
 
@@ -24,23 +25,26 @@ const ArtistasMiniPreview = ({ idFestival, numArtistas, refreshKey = 0, emptyLab
 
   const [listaAnchor, setListaAnchor] = useState<HTMLElement | null>(null);
 
-  useEffect(() => {
-    if (numArtistas === 0) { setArtistas([]); return; }
-    void cargar();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idFestival, refreshKey]);
+  const hayArtistas = numArtistas > 0;
 
-  const cargar = async (): Promise<void> => {
-    setCargando(true);
-    try {
-      const res = await api.get<ArtistaVinculado[]>(`/festivales/${idFestival}/artistas`);
-      setArtistas(res.data);
-    } catch {
-      // silencioso
-    } finally {
-      setCargando(false);
-    }
-  };
+  useReinicio(hayArtistas ? `${idFestival}-${refreshKey}` : null, () => setCargando(true));
+
+  useEffect(() => {
+    if (!hayArtistas) return;
+
+    const cargar = async (): Promise<void> => {
+      try {
+        const res = await api.get<ArtistaVinculado[]>(`/festivales/${idFestival}/artistas`);
+        setArtistas(res.data);
+      } catch {
+        // silencioso
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    void cargar();
+  }, [idFestival, refreshKey, hayArtistas]);
 
   const abrirDetalle = (e: React.MouseEvent<HTMLElement>, a: ArtistaVinculado): void => {
     e.stopPropagation();

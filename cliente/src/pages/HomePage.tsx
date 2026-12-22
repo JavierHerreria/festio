@@ -185,26 +185,24 @@ const HomePage = () => {
   const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>('todos');
 
   useEffect(() => {
+    const cargar = async (): Promise<void> => {
+      try {
+        const res = await api.get<FestivalPublico[]>('/festivales');
+        const ahora = Date.now();
+        const vigentes = res.data
+          .filter((f) => f.estado === 'ACTIVO' || f.estado === 'CANCELADO')
+          .filter((f) => new Date(f.fecha_fin).getTime() >= ahora)
+          .sort((a, b) => new Date(a.fecha_ini).getTime() - new Date(b.fecha_ini).getTime());
+        setFestivales(vigentes);
+      } catch (err) {
+        setError(getErrorMessage(err, 'Error al cargar festivales'));
+      } finally {
+        setCargando(false);
+      }
+    };
+
     void cargar();
   }, []);
-
-  const cargar = async (): Promise<void> => {
-    setCargando(true);
-    setError(null);
-    try {
-      const res = await api.get<FestivalPublico[]>('/festivales');
-      const ahora = Date.now();
-      const vigentes = res.data
-        .filter((f) => f.estado === 'ACTIVO' || f.estado === 'CANCELADO')
-        .filter((f) => new Date(f.fecha_fin).getTime() >= ahora)
-        .sort((a, b) => new Date(a.fecha_ini).getTime() - new Date(b.fecha_ini).getTime());
-      setFestivales(vigentes);
-    } catch (err) {
-      setError(getErrorMessage(err, 'Error al cargar festivales'));
-    } finally {
-      setCargando(false);
-    }
-  };
 
   const handleComprar = (festival: FestivalPublico): void => {
     if (user?.rol !== 'CLIENTE') return;

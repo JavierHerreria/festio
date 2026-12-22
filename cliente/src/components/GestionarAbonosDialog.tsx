@@ -17,6 +17,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import CloseIcon from '@mui/icons-material/Close';
 import api from '../utils/api';
+import { useReinicio } from '../utils/useReinicio';
 import { getErrorMessage } from '../utils/errors';
 import ConfirmDialog from './ConfirmDialog';
 import { formatMoney } from '../utils/format';
@@ -131,23 +132,29 @@ const GestionarAbonosDialog = ({ festival, onClose }: Props) => {
 
   const open = Boolean(festival);
 
-  useEffect(() => {
-    if (!festival) return;
-    void cargarAbonos(festival.id_festival);
-  }, [festival?.id_festival]);
+  const idFestival = festival?.id_festival ?? null;
 
-  const cargarAbonos = async (id: number): Promise<void> => {
+  useReinicio(idFestival, () => {
     setCargando(true);
     setErrorLista(null);
-    try {
-      const res = await api.get<Abono[]>(`/festivales/${id}/abonos`);
-      setAbonos(res.data);
-    } catch (err) {
-      setErrorLista(getErrorMessage(err, 'Error al cargar abonos'));
-    } finally {
-      setCargando(false);
-    }
-  };
+  });
+
+  useEffect(() => {
+    if (idFestival === null) return;
+
+    const cargarAbonos = async (): Promise<void> => {
+      try {
+        const res = await api.get<Abono[]>(`/festivales/${idFestival}/abonos`);
+        setAbonos(res.data);
+      } catch (err) {
+        setErrorLista(getErrorMessage(err, 'Error al cargar abonos'));
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    void cargarAbonos();
+  }, [idFestival]);
 
   const resetForm = (): void => {
     setForm(FORM_INICIAL);

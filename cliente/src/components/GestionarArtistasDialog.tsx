@@ -26,6 +26,7 @@ import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import MusicNoteIcon from '@mui/icons-material/MusicNote';
 import api from '../utils/api';
+import { useReinicio } from '../utils/useReinicio';
 import { getErrorMessage } from '../utils/errors';
 import ArtistaDetallePopover from './ArtistaDetallePopover';
 import type { ArtistaDetalleInfo } from './ArtistaDetallePopover';
@@ -51,9 +52,7 @@ const OtrosFestivalesDialog = ({
   const [añadiendo, setAñadiendo] = useState<number | null>(null);
   const [estados, setEstados] = useState<Record<number, 'ok' | 'ya' | 'error'>>({});
 
-  useEffect(() => {
-    if (artista) setEstados({});
-  }, [artista]);
+  useReinicio(artista?.id_spotify ?? null, () => setEstados({}));
 
   const otros = festivales.filter(
     (f) =>
@@ -511,27 +510,33 @@ const GestionarArtistasDialog = ({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const open = Boolean(festival);
 
-  useEffect(() => {
-    if (!festival) return;
+  const idFestival = festival?.id_festival ?? null;
+
+  useReinicio(idFestival, () => {
     setBusqueda('');
     setResultados([]);
     setErrorBusqueda(null);
     setErrorAccion(null);
-    void cargarCartel(festival.id_festival);
-  }, [festival?.id_festival]);
-
-  const cargarCartel = async (id: number): Promise<void> => {
     setCargandoCartel(true);
     setErrorCartel(null);
-    try {
-      const res = await api.get<ArtistaVinculado[]>(`/festivales/${id}/artistas`);
-      setCartel(res.data);
-    } catch (err) {
-      setErrorCartel(getErrorMessage(err, 'Error al cargar el cartel'));
-    } finally {
-      setCargandoCartel(false);
-    }
-  };
+  });
+
+  useEffect(() => {
+    if (idFestival === null) return;
+
+    const cargarCartel = async (): Promise<void> => {
+      try {
+        const res = await api.get<ArtistaVinculado[]>(`/festivales/${idFestival}/artistas`);
+        setCartel(res.data);
+      } catch (err) {
+        setErrorCartel(getErrorMessage(err, 'Error al cargar el cartel'));
+      } finally {
+        setCargandoCartel(false);
+      }
+    };
+
+    void cargarCartel();
+  }, [idFestival]);
 
   const handleBusquedaChange = (valor: string): void => {
     setBusqueda(valor);

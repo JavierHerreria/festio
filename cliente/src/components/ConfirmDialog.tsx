@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   Button,
   Dialog,
@@ -8,6 +8,7 @@ import {
   DialogTitle,
   TextField,
 } from '@mui/material';
+import { useReinicio } from '../utils/useReinicio';
 
 type Props = {
   open: boolean;
@@ -44,9 +45,7 @@ const ConfirmDialog = ({
   const [typed, setTyped] = useState('');
 
   // Limpiar el campo cada vez que se abre el diálogo
-  useEffect(() => {
-    if (open) setTyped('');
-  }, [open]);
+  useReinicio(open ? 'abierto' : null, () => setTyped(''));
 
   const canConfirm = !requireText || typed === requireText;
 

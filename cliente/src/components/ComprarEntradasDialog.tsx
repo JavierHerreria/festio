@@ -19,6 +19,7 @@ import api from '../utils/api';
 import { getErrorMessage } from '../utils/errors';
 import { formatMoney } from '../utils/format';
 import { encodeBase64 } from '../utils/payment';
+import { useReinicio } from '../utils/useReinicio';
 import AvisoPagoSimulado from './AvisoPagoSimulado';
 import type { Abono, FestivalDetalle, FestivalPublico } from '../types/api';
 
@@ -119,9 +120,10 @@ const ComprarEntradasDialog = ({ festival, onClose, onCompraExitosa }: Props) =>
     ? abonoSeleccionado.precio * Number(cantidad)
     : null;
 
+  const idFestival = festival?.id_festival ?? null;
+
   // Reset al abrir / cambiar de festival
-  useEffect(() => {
-    if (!festival) return;
+  useReinicio(idFestival, () => {
     setPaso('seleccion');
     setAbonos([]);
     setIdTipoAbono('');
@@ -132,20 +134,25 @@ const ComprarEntradasDialog = ({ festival, onClose, onCompraExitosa }: Props) =>
     setTarjeta(TARJETA_INICIAL);
     setErroresTarjeta({});
     setExito(null);
-    void cargar(festival.id_festival);
-  }, [festival]);
-
-  const cargar = async (idFestival: number): Promise<void> => {
     setCargando(true);
-    try {
-      const res = await api.get<FestivalDetalle>(`/festivales/${idFestival}`);
-      setAbonos(res.data.abonos ?? []);
-    } catch (err) {
-      setApiError(getErrorMessage(err, 'Error al cargar los abonos'));
-    } finally {
-      setCargando(false);
-    }
-  };
+  });
+
+  useEffect(() => {
+    if (idFestival === null) return;
+
+    const cargar = async (): Promise<void> => {
+      try {
+        const res = await api.get<FestivalDetalle>(`/festivales/${idFestival}`);
+        setAbonos(res.data.abonos ?? []);
+      } catch (err) {
+        setApiError(getErrorMessage(err, 'Error al cargar los abonos'));
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    void cargar();
+  }, [idFestival]);
 
   const handleClose = (): void => { if (pagando) return; onClose(); };
 

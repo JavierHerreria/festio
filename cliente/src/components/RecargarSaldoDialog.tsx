@@ -22,6 +22,7 @@ import {
   type ErroresTarjeta,
   type TarjetaInput,
 } from '../utils/payment';
+import { useReinicio } from '../utils/useReinicio';
 import AvisoPagoSimulado from './AvisoPagoSimulado';
 
 type EntradaRecarga = {
@@ -50,22 +51,17 @@ const RecargarSaldoDialog = ({ entrada, onClose, onRecargado }: Props) => {
   const [exito, setExito] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState(false);
 
-  // Reinicia el formulario al abrir. Se compara el id porque el padre crea un
-  // objeto entrada nuevo en cada render, también al actualizar el saldo.
-  const idActual = entrada?.id_entrada ?? null;
-  const [idAnterior, setIdAnterior] = useState<number | null>(null);
-  if (idActual !== idAnterior) {
-    setIdAnterior(idActual);
-    if (idActual !== null) {
-      setMonto('20');
-      setErrorMonto(null);
-      setTarjeta(TARJETA_INICIAL);
-      setErroresTarjeta({});
-      setApiError(null);
-      setExito(null);
-      setConfirmando(false);
-    }
-  }
+  // Se usa el id porque el padre crea un objeto entrada nuevo en cada render,
+  // también al actualizar el saldo.
+  useReinicio(entrada?.id_entrada ?? null, () => {
+    setMonto('20');
+    setErrorMonto(null);
+    setTarjeta(TARJETA_INICIAL);
+    setErroresTarjeta({});
+    setApiError(null);
+    setExito(null);
+    setConfirmando(false);
+  });
 
   const handleClose = (): void => { if (pagando) return; onClose(); };
 

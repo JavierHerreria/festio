@@ -24,6 +24,7 @@ import {
 import SettingsIcon from '@mui/icons-material/Settings';
 import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
+import { useReinicio } from '../utils/useReinicio';
 import { getErrorMessage, getFieldErrors } from '../utils/errors';
 import { clearStoredSession, getStoredToken, setStoredSession, useStoredUser } from '../utils/auth';
 import Logo from '../components/Logo';
@@ -248,20 +249,19 @@ const EditarFestivalDialog = ({ festival, onClose, onGuardado }: EditarFestivalD
   const [cargando, setCargando] = useState(false);
 
   // Poblar el formulario cada vez que se abre con un festival distinto
-  useEffect(() => {
-    if (festival) {
-      setForm({
-        nombre: festival.nombre,
-        ubicacion: festival.ubicacion ?? '',
-        descripcion: festival.descripcion ?? '',
-        aforo: String(festival.aforo),
-        fecha_ini: toDatetimeLocal(festival.fecha_ini),
-        fecha_fin: toDatetimeLocal(festival.fecha_fin),
-      });
-      setErrors({});
-      setApiError(null);
-    }
-  }, [festival]);
+  useReinicio(festival?.id_festival ?? null, () => {
+    if (!festival) return;
+    setForm({
+      nombre: festival.nombre,
+      ubicacion: festival.ubicacion ?? '',
+      descripcion: festival.descripcion ?? '',
+      aforo: String(festival.aforo),
+      fecha_ini: toDatetimeLocal(festival.fecha_ini),
+      fecha_fin: toDatetimeLocal(festival.fecha_fin),
+    });
+    setErrors({});
+    setApiError(null);
+  });
 
   const handleClose = (): void => { if (cargando) return; onClose(); };
 
@@ -543,29 +543,30 @@ const EmpresaPage = () => {
 
   const handleLogout = (): void => { clearStoredSession(); navigate('/login'); };
 
-  useEffect(() => {
-    if (!user?.validada) return;
-    void cargar();
-  }, [user?.validada]);
+  const validada = user?.validada;
 
-  const cargar = async (): Promise<void> => {
-    setCargando(true);
-    setError(null);
-    try {
-      const res = await api.get<FestivalPropio[]>('/festivales/propios');
-      const ahora = Date.now();
-      const ordenados = [...res.data].sort(
-        (a, b) =>
-          Math.abs(new Date(a.fecha_ini).getTime() - ahora) -
-          Math.abs(new Date(b.fecha_ini).getTime() - ahora),
-      );
-      setFestivales(ordenados);
-    } catch (err) {
-      setError(getErrorMessage(err, 'Error al cargar festivales'));
-    } finally {
-      setCargando(false);
-    }
-  };
+  useEffect(() => {
+    if (!validada) return;
+
+    const cargar = async (): Promise<void> => {
+      try {
+        const res = await api.get<FestivalPropio[]>('/festivales/propios');
+        const ahora = Date.now();
+        const ordenados = [...res.data].sort(
+          (a, b) =>
+            Math.abs(new Date(a.fecha_ini).getTime() - ahora) -
+            Math.abs(new Date(b.fecha_ini).getTime() - ahora),
+        );
+        setFestivales(ordenados);
+      } catch (err) {
+        setError(getErrorMessage(err, 'Error al cargar festivales'));
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    void cargar();
+  }, [validada]);
 
   const handlePublicar = async (festival: FestivalPropio): Promise<void> => {
     setAccionando(festival.id_festival);

@@ -194,33 +194,29 @@ const AdminPage = () => {
   const [accionando, setAccionando] = useState<number | null>(null);
   const [empresaABloquear, setEmpresaABloquear] = useState<EmpresaDTO | null>(null);
 
-  const cargarPendientes = async (): Promise<void> => {
-    setCargandoPendientes(true);
-    setErrorPendientes(null);
-    try {
-      const res = await api.get<EmpresaDTO[]>('/admin/pending-companies');
-      setPendientes(res.data);
-    } catch (err) {
-      setErrorPendientes(getErrorMessage(err, 'Error al cargar solicitudes'));
-    } finally {
-      setCargandoPendientes(false);
-    }
-  };
-
-  const cargarActivas = async (): Promise<void> => {
-    setCargandoActivas(true);
-    setErrorActivas(null);
-    try {
-      const res = await api.get<EmpresaDTO[]>('/admin/active-companies');
-      setActivas(res.data);
-    } catch (err) {
-      setErrorActivas(getErrorMessage(err, 'Error al cargar empresas activas'));
-    } finally {
-      setCargandoActivas(false);
-    }
-  };
-
   useEffect(() => {
+    const cargarPendientes = async (): Promise<void> => {
+      try {
+        const res = await api.get<EmpresaDTO[]>('/admin/pending-companies');
+        setPendientes(res.data);
+      } catch (err) {
+        setErrorPendientes(getErrorMessage(err, 'Error al cargar solicitudes'));
+      } finally {
+        setCargandoPendientes(false);
+      }
+    };
+
+    const cargarActivas = async (): Promise<void> => {
+      try {
+        const res = await api.get<EmpresaDTO[]>('/admin/active-companies');
+        setActivas(res.data);
+      } catch (err) {
+        setErrorActivas(getErrorMessage(err, 'Error al cargar empresas activas'));
+      } finally {
+        setCargandoActivas(false);
+      }
+    };
+
     void cargarPendientes();
     void cargarActivas();
   }, []);

@@ -34,6 +34,8 @@ const PerfilPage = () => {
   const [perfil, setPerfil] = useState<PerfilDTO | null>(null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  // Al incrementarse, vuelve a pedir el perfil al servidor
+  const [recargas, setRecargas] = useState(0);
 
   // Form
   const [nombre, setNombre] = useState('');
@@ -54,24 +56,22 @@ const PerfilPage = () => {
   const labelApellidos = esEmpresa ? 'Persona de contacto' : 'Apellidos';
 
   useEffect(() => {
-    void cargar();
-  }, []);
+    const cargar = async (): Promise<void> => {
+      try {
+        const res = await api.get<PerfilDTO>('/usuarios/me');
+        setPerfil(res.data);
+        setNombre(res.data.nombre ?? '');
+        setApellidos(res.data.apellidos ?? '');
+        setTelefono(res.data.telefono ?? '');
+      } catch (err) {
+        setErrorCarga(getErrorMessage(err, 'Error al cargar el perfil'));
+      } finally {
+        setCargando(false);
+      }
+    };
 
-  const cargar = async (): Promise<void> => {
-    setCargando(true);
-    setErrorCarga(null);
-    try {
-      const res = await api.get<PerfilDTO>('/usuarios/me');
-      setPerfil(res.data);
-      setNombre(res.data.nombre ?? '');
-      setApellidos(res.data.apellidos ?? '');
-      setTelefono(res.data.telefono ?? '');
-    } catch (err) {
-      setErrorCarga(getErrorMessage(err, 'Error al cargar el perfil'));
-    } finally {
-      setCargando(false);
-    }
-  };
+    void cargar();
+  }, [recargas]);
 
   const validar = (): boolean => {
     const e: typeof errores = {};
@@ -99,7 +99,9 @@ const PerfilPage = () => {
       });
       setMensajeOk('Perfil actualizado correctamente');
       // refrescar perfil para reflejar lo que devuelve el server
-      await cargar();
+      setCargando(true);
+      setErrorCarga(null);
+      setRecargas((n) => n + 1);
     } catch (err) {
       setApiError(getErrorMessage(err, 'Error al guardar el perfil'));
     } finally {
