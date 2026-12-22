@@ -37,6 +37,10 @@ const swaggerOptions: Options = {
         name: 'Abonos',
         description: 'Compra, histórico y devolución de abonos',
       },
+      {
+        name: 'Config',
+        description: 'Configuración pública del servidor',
+      },
     ],
     components: {
       securitySchemes: {
@@ -98,7 +102,7 @@ const swaggerOptions: Options = {
             },
             cardNumber: {
   type: 'string',
-  example: 'NDExMTExMTExMTExMTExMQ==',
+  example: 'NDI0MjQyNDI0MjQyNDI0Mg==',
   description:
     'Número completo de tarjeta codificado en Base64. Se decodifica en backend solo para enviarlo a la pasarela y nunca se persiste.',
 },

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Box,
@@ -22,6 +22,7 @@ import {
   type ErroresTarjeta,
   type TarjetaInput,
 } from '../utils/payment';
+import AvisoPagoSimulado from './AvisoPagoSimulado';
 
 type EntradaRecarga = {
   id_entrada: number;
@@ -49,16 +50,22 @@ const RecargarSaldoDialog = ({ entrada, onClose, onRecargado }: Props) => {
   const [exito, setExito] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState(false);
 
-  useEffect(() => {
-    if (!entrada) return;
-    setMonto('20');
-    setErrorMonto(null);
-    setTarjeta(TARJETA_INICIAL);
-    setErroresTarjeta({});
-    setApiError(null);
-    setExito(null);
-    setConfirmando(false);
-  }, [entrada]);
+  // Reinicia el formulario al abrir. Se compara el id porque el padre crea un
+  // objeto entrada nuevo en cada render, también al actualizar el saldo.
+  const idActual = entrada?.id_entrada ?? null;
+  const [idAnterior, setIdAnterior] = useState<number | null>(null);
+  if (idActual !== idAnterior) {
+    setIdAnterior(idActual);
+    if (idActual !== null) {
+      setMonto('20');
+      setErrorMonto(null);
+      setTarjeta(TARJETA_INICIAL);
+      setErroresTarjeta({});
+      setApiError(null);
+      setExito(null);
+      setConfirmando(false);
+    }
+  }
 
   const handleClose = (): void => { if (pagando) return; onClose(); };
 
@@ -144,6 +151,7 @@ const RecargarSaldoDialog = ({ entrada, onClose, onRecargado }: Props) => {
 
         {!exito && (
           <>
+            <AvisoPagoSimulado />
             <TextField
               label="Cantidad a recargar (€)"
               type="number"

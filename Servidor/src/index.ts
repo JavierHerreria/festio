@@ -16,6 +16,7 @@ import userRoutes from './routes/user.routes.js';
 import artistaRoutes from './routes/artista.routes.js';
 import abonoRoutes from './routes/abono.routes.js';
 import entradaRoutes from './routes/entrada.routes.js';
+import configRoutes from './routes/config.routes.js';
 import {
   tipoAbonoNestedRouter,
   tipoAbonoDirectRouter,
@@ -38,6 +39,7 @@ app.use('/api/artistas', artistaRoutes);
 app.use('/api/abonos', abonoRoutes);
 app.use('/api/abonos', tipoAbonoDirectRouter);
 app.use('/api/entradas', entradaRoutes);
+app.use('/api/config', configRoutes);
 
 const PORT = Number(process.env.PORT ?? 3003);
 app.listen(PORT, () =>  logger.info(`Servidor escuchando en http://localhost:${PORT}`));

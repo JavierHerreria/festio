@@ -79,7 +79,7 @@ export const obtenerDetalleArtista = async (req: Request, res: Response): Promis
     }
     const anyErr = error as any;
     if (anyErr?.statusCode === 404) {
-      res.status(404).json({ error: 'Artista no encontrado en Spotify' });
+      res.status(404).json({ error: 'Artista no encontrado' });
       return;
     }
     if (anyErr?.statusCode) {

@@ -19,8 +19,8 @@ const router = Router();
  *       - Artistas
  *     summary: Busca artistas en la API musical externa
  *     description: >
- *       Permite a una empresa autenticada buscar artistas por nombre utilizando
- *       la API musical externa configurada en el servidor.
+ *       Permite a una empresa autenticada buscar artistas por nombre o género en
+ *       la API musical configurada en el servidor (simulada por defecto).
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -30,7 +30,7 @@ const router = Router();
  *         schema:
  *           type: string
  *         description: Texto de búsqueda del artista
- *         example: Metallica
+ *         example: faroles
  *       - in: query
  *         name: limit
  *         required: false
@@ -57,7 +57,7 @@ router.get('/buscar', verificarToken, soloEmpresa, buscarArtistas);
 
 /**
  * @openapi
- * /artistas/{artistId}:
+ * /artistas/{spotifyId}:
  *   get:
  *     tags:
  *       - Artistas
@@ -69,12 +69,12 @@ router.get('/buscar', verificarToken, soloEmpresa, buscarArtistas);
  *       - bearerAuth: []
  *     parameters:
  *       - in: path
- *         name: artistId
+ *         name: spotifyId
  *         required: true
  *         schema:
  *           type: string
  *         description: Identificador del artista en la API musical externa
- *         example: 2ye2Wgw4gimLv2eAKyk1NB
+ *         example: sim-01
  *     responses:
  *       200:
  *         description: Detalle del artista obtenido correctamente
@@ -84,12 +84,14 @@ router.get('/buscar', verificarToken, soloEmpresa, buscarArtistas);
  *         description: Token no enviado, inválido o expirado
  *       403:
  *         description: Acceso restringido a empresas
+ *       404:
+ *         description: Artista no encontrado
  *       502:
  *         description: Error al consultar la API musical externa
  *       500:
  *         description: Error interno del servidor
  */
-router.get('/:artistId', verificarToken, soloEmpresa, obtenerDetalleArtista);
+router.get('/:spotifyId', verificarToken, soloEmpresa, obtenerDetalleArtista);
 
 /**
  * @openapi

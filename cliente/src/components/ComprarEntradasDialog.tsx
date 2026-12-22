@@ -19,6 +19,7 @@ import api from '../utils/api';
 import { getErrorMessage } from '../utils/errors';
 import { formatMoney } from '../utils/format';
 import { encodeBase64 } from '../utils/payment';
+import AvisoPagoSimulado from './AvisoPagoSimulado';
 import type { Abono, FestivalDetalle, FestivalPublico } from '../types/api';
 
 type Props = {
@@ -313,6 +314,7 @@ const ComprarEntradasDialog = ({ festival, onClose, onCompraExitosa }: Props) =>
         {/* ─── Paso 2 ─── */}
         {paso === 'pago' && !exito && abonoSeleccionado && (
           <>
+            <AvisoPagoSimulado />
             <Box
               sx={{
                 mb: 2, p: 1.5, bgcolor: 'background.default', borderRadius: 1.5,

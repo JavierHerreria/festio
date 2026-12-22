@@ -131,7 +131,7 @@ async function main() {
   console.log(`✔ ${N} clientes creados`);
 
   // ── ARTISTAS (100) ────────────────────────────────────────────────────────
-  // Buscamos artistas reales en la API musical externa para tener id_spotify
+  // Buscamos artistas en la API musical (simulada o real) para tener id_spotify
   // válidos que el frontend pueda enriquecer.
   const artistaIds: number[] = [];
   const vistos = new Set<string>();
@@ -198,7 +198,7 @@ async function main() {
   while (artistaIds.length < N) {
     const a = await prisma.artista.create({
       data: {
-        // sin id_spotify para evitar colisiones con IDs reales
+        // sin id_spotify para evitar colisiones con IDs de la API
         nombre: `${pick(NOMBRES, manualIdx)} ${pick(APELLIDOS, manualIdx + 2)} Band`,
         popularidad: (manualIdx * 7) % 100,
         imagen_url: `https://picsum.photos/seed/artista${manualIdx}/300/300`,
@@ -209,7 +209,7 @@ async function main() {
     artistaIds.push(a.id_artista);
     manualIdx += 1;
   }
-  console.log(`✔ ${artistaIds.length} artistas creados (reales de Spotify + ${manualIdx} manuales si hizo falta)`);
+  console.log(`✔ ${artistaIds.length} artistas creados (${artistaIds.length - manualIdx} de la API musical + ${manualIdx} manuales)`);
 
   // ── FESTIVALES (100) ──────────────────────────────────────────────────────
   // Reparto: 1 festival por empresa, asegura uso de todas las FK.

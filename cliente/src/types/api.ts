@@ -127,6 +127,10 @@ export type RecargaResultado = SaldoEntrada & {
   cardlast4: string;
 };
 
+export type ConfigServidor = {
+  pagos_simulados: boolean;
+};
+
 export type ApiError = {
   error: string | Record<string, string[]>;
 };
