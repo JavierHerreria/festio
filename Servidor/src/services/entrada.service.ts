@@ -1,7 +1,8 @@
 import { Prisma, EstadoCompra, EstadoFestival } from '@prisma/client';
 import prisma from '../lib/prisma.js';
-import { chargePayment } from './payment.service.js';
+import { chargePayment, refundPayment } from './payment.service.js';
 import { aplicarFinalizacionLazy } from './festival.service.js';
+import { logger } from '../lib/logger.js';
 
 export class AppError extends Error {
   constructor(
@@ -97,12 +98,25 @@ export const recargarSaldoPorQr = async (
     throw new AppError(402, 'La pasarela ha rechazado el pago');
   }
 
-  const actualizada = await prisma.entrada.update({
-    where: { id_entrada: entrada.id_entrada },
-    data: {
-      saldo: { increment: new Prisma.Decimal(input.monto) },
-    },
-  });
+  let actualizada;
+  try {
+    actualizada = await prisma.entrada.update({
+      where: { id_entrada: entrada.id_entrada },
+      data: {
+        saldo: { increment: new Prisma.Decimal(input.monto) },
+      },
+    });
+  } catch (error) {
+    logger.error(
+      { err: error, idEntrada: entrada.id_entrada, idTransaccion: pago.transactionId },
+      '[recargarSaldoPorQr] Cobro aprobado, pero falló la recarga. Se pide la devolución'
+    );
+    await devolverRecarga(entrada.id_entrada, pago.transactionId);
+    throw new AppError(
+      500,
+      'No se pudo recargar el saldo. Hemos solicitado la devolución del cobro.'
+    );
+  }
 
   return {
     id_entrada: actualizada.id_entrada,
@@ -111,4 +125,22 @@ export const recargarSaldoPorQr = async (
     recargado: input.monto,
     cardlast4: pago.cardLast4,
   };
+};
+
+const devolverRecarga = async (
+  idEntrada: number,
+  idTransaccion: string
+): Promise<void> => {
+  try {
+    await refundPayment(idTransaccion);
+  } catch (error) {
+    logger.error(
+      { err: error, idEntrada, idTransaccion },
+      '[devolverRecarga] Falló la devolución. Hay un cobro sin saldo que revisar a mano'
+    );
+    throw new AppError(
+      500,
+      'No se pudo recargar el saldo ni devolver el cobro. Contacta con soporte.'
+    );
+  }
 };
