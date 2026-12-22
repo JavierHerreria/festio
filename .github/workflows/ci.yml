@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  servidor:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Servidor
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: festio
+          POSTGRES_PASSWORD: festio
+          POSTGRES_DB: festio_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U festio -d festio_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Valores de prueba: la base solo existe mientras dura este trabajo.
+    env:
+      DATABASE_URL: postgresql://festio:festio@localhost:5432/festio_test?schema=public
+      DATABASE_URL_TEST: postgresql://festio:festio@localhost:5432/festio_test?schema=public
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Servidor/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm run typecheck
+      - run: npm test
+
+  cliente:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cliente
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cliente/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
