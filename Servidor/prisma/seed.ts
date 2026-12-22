@@ -155,7 +155,7 @@ async function main() {
       tipo_abono: 'General',
       descripcion: 'Acceso completo al festival',
       precio: 50.0,
-      stock: 400,
+      stock: 394, // quedan 394 de 400
     },
   });
 
@@ -165,7 +165,7 @@ async function main() {
       tipo_abono: 'VIP',
       descripcion: 'Acceso VIP con zona reservada',
       precio: 120.0,
-      stock: 100,
+      stock: 97, // quedan 97 de 100
     },
   });
 
@@ -248,7 +248,7 @@ async function main() {
       tipo_abono: 'Entrada Única',
       descripcion: 'Acceso a la jornada completa',
       precio: 35.0,
-      stock: 1200,
+      stock: 1184, // quedan 1184 de 1200
     },
   });
 
@@ -303,7 +303,7 @@ async function main() {
       tipo_abono: 'General',
       descripcion: 'Acceso completo al festival',
       precio: 60.0,
-      stock: 100,
+      stock: 97, // quedan 97 de 100: las reembolsadas vuelven al stock
     },
   });
 
@@ -313,7 +313,7 @@ async function main() {
       tipo_abono: 'VIP',
       descripcion: 'Acceso VIP premium',
       precio: 150.0,
-      stock: 30,
+      stock: 28, // quedan 28 de 30
     },
   });
 

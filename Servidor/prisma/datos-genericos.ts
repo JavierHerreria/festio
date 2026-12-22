@@ -300,6 +300,15 @@ async function main() {
       },
     });
     compras.push({ id: c.id_compra, estado, cantidad });
+
+    // El stock son las unidades que quedan. Las rechazadas no lo gastan y las
+    // reembolsadas lo devuelven.
+    if (estado === 'APROBADA') {
+      await prisma.abono.update({
+        where: { id_tipo_abono: abonoId },
+        data: { stock: { decrement: cantidad } },
+      });
+    }
   }
   console.log(`✔ ${N} compras creadas`);
 

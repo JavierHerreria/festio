@@ -31,15 +31,28 @@ export interface ActualizarTipoAbonoInput {
 
 const toNumber = (value: Prisma.Decimal): number => Number(value.toString());
 
+// Compras que ocupan aforo: las vendidas y las reservadas mientras se cobran.
+const abonosConCompras = {
+  include: {
+    compra: {
+      where: { estado: { in: [EstadoCompra.APROBADA, EstadoCompra.PENDIENTE] } },
+      select: { cantidad: true },
+    },
+  },
+};
+
+// El stock guardado son las unidades que quedan, así que al aforo hay que
+// restarle también las ya vendidas, incluidas las del abono que se edita.
 const stockMaximoDisponible = (
   aforo: number,
-  abonos: { stock: number; id_tipo_abono: number }[],
+  abonos: { stock: number; id_tipo_abono: number; compra: { cantidad: number }[] }[],
   idExcluido?: number
 ): number => {
-  const usado = abonos
-    .filter((a) => a.id_tipo_abono !== idExcluido)
-    .reduce((sum, a) => sum + a.stock, 0);
-  return Math.max(0, aforo - usado);
+  const ocupado = abonos.reduce((sum, a) => {
+    const vendidas = a.compra.reduce((s, c) => s + c.cantidad, 0);
+    return sum + vendidas + (a.id_tipo_abono === idExcluido ? 0 : a.stock);
+  }, 0);
+  return Math.max(0, aforo - ocupado);
 };
 
 const cargarFestivalGestionable = async (
@@ -48,7 +61,7 @@ const cargarFestivalGestionable = async (
 ) => {
   const festival = await prisma.festival.findUnique({
     where: { id_festival },
-    include: { abono: true },
+    include: { abono: abonosConCompras },
   });
 
   if (!festival) throw new AppError(404, 'Festival no encontrado');
@@ -122,7 +135,7 @@ export const actualizarTipoAbono = async (
   const abono = await prisma.abono.findUnique({
     where: { id_tipo_abono },
     include: {
-      festival: { include: { abono: true } },
+      festival: { include: { abono: abonosConCompras } },
     },
   });
 

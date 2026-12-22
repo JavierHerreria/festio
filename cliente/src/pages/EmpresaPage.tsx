@@ -301,6 +301,7 @@ const EditarFestivalDialog = ({ festival, onClose, onGuardado }: EditarFestivalD
         ...(res.data as FestivalPropio),
         num_artistas: festival.num_artistas,
         entradas_vendidas: festival.entradas_vendidas,
+        stock_total: festival.stock_total,
       };
       onGuardado(actualizado);
     } catch (err) {

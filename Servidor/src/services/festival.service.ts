@@ -67,8 +67,10 @@ export const getVentasFestivales = async (id_empresa: number) => {
       const entradasGeneradas = comprasAprobadas.reduce((sum, c) => sum + c.entrada.length, 0);
 
       const vendidosBrutos = abonosVendidos + abonosReembolsados;
-      const restantesBrutos = Math.max(0, abono.stock - vendidosBrutos);
-      const restantesNetos = Math.max(0, abono.stock - abonosVendidos);
+      // abono.stock son las unidades que quedan: ya tiene descontadas las ventas
+      // y sumadas las devoluciones.
+      const restantesNetos = abono.stock;
+      const restantesBrutos = Math.max(0, abono.stock - abonosReembolsados);
 
       return {
         id_tipo_abono: abono.id_tipo_abono,
@@ -243,8 +245,8 @@ export const getFestivalesPropios = async (id_empresa: number, estados?: string[
         select: {
           stock: true,
           compra: {
-            where: { estado: 'APROBADA' },
-            select: { cantidad: true },
+            where: { estado: { in: ['APROBADA', 'PENDIENTE'] } },
+            select: { cantidad: true, estado: true },
           },
         },
       },
@@ -255,10 +257,15 @@ export const getFestivalesPropios = async (id_empresa: number, estados?: string[
     ...festival,
     num_artistas: _count.festival_artista,
     entradas_vendidas: abono.reduce(
-      (sum, a) => sum + a.compra.reduce((s, c) => s + c.cantidad, 0),
+      (sum, a) =>
+        sum + a.compra.reduce((s, c) => s + (c.estado === 'APROBADA' ? c.cantidad : 0), 0),
       0,
     ),
-    stock_total: abono.reduce((sum, a) => sum + a.stock, 0),
+    // Lo que queda más lo vendido y lo reservado por compras en curso
+    stock_total: abono.reduce(
+      (sum, a) => sum + a.stock + a.compra.reduce((s, c) => s + c.cantidad, 0),
+      0,
+    ),
   }));
 };
 

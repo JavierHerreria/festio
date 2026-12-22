@@ -132,7 +132,6 @@ Si la base no existe, se crea sola. Los tests cubren el acceso y los permisos, l
 - Si la pasarela no responde a tiempo, no se sabe si llegó a cobrar. La compra se da por rechazada. Lo correcto sería enviar una clave de idempotencia y consultar después el estado del cobro.
 - Si el servidor se detiene a mitad de una compra, esta queda `PENDIENTE` y su stock reservado. Falta un proceso que revise esas compras.
 - El registro indica si un correo ya existe, lo que permite averiguar qué cuentas hay.
-- En el informe de ventas, las unidades restantes salen más bajas de lo real, porque se restan las vendidas de un stock que ya las tiene descontadas.
 - El saldo recargado no se devuelve si se cancela el festival. La aplicación lo avisa antes de recargar.
 - La biblioteca que genera los Excel (`xlsx`) tiene vulnerabilidades conocidas sin corregir en npm. Aquí solo se usa para escribir archivos, no para leerlos.
 - Los tests cubren el servidor, no el cliente.

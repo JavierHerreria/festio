@@ -22,7 +22,7 @@ export const tipoAbonoNestedRouter = Router({ mergeParams: true });
  *     summary: Crea un tipo de abono para un festival propio
  *     description: >
  *       Solo se permite si el festival está en estado BORRADOR o ACTIVO.
- *       El stock total de todos los abonos no puede superar el aforo del festival.
+ *       El stock son las unidades a la venta. Sumadas a las ya vendidas, no pueden superar el aforo del festival.
  *     security:
  *       - bearerAuth: []
  *     parameters:
