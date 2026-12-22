@@ -4,7 +4,7 @@
 
 Plataforma web para gestionar festivales: las empresas los publican y venden abonos, y los clientes compran, reciben sus entradas con QR y recargan saldo para pagar dentro del recinto.
 
-Proyecto final en equipo de la asignatura PSE, Ingeniería Informática de Servicios y Aplicaciones, Universidad de Valladolid (mayo de 2026).
+Proyecto final de la asignatura PSE, Ingeniería Informática de Servicios y Aplicaciones, Universidad de Valladolid (mayo de 2026), desarrollado con Álvaro Mercado y Juan Fernández.
 
 ![Portada con los festivales disponibles](docs/capturas/portada.png)
 
@@ -135,13 +135,3 @@ Si la base no existe, se crea sola. Los tests cubren el acceso y los permisos, l
 - El saldo recargado no se devuelve si se cancela el festival. La aplicación lo avisa antes de recargar.
 - La biblioteca que genera los Excel (`xlsx`) tiene vulnerabilidades conocidas sin corregir en npm. Aquí solo se usa para escribir archivos, no para leerlos.
 - Los tests cubren el servidor, no el cliente.
-
-## Equipo
-
-- **Javier Herrería Martín:** la mayor parte del cliente, festivales, ventas, entradas y saldo, e integración con la API de artistas
-- **Álvaro Mercado:** modelo de datos, registro, inicio de sesión y verificación de empresas
-- **Juan Fernández:** compra y devolución de abonos, integración con la pasarela de pago, documentación de la API y despliegue
-
-Mejoras posteriores a la entrega (diciembre de 2026): Javier Herrería Martín. Servicios externos simulados, corrección de pagos, stock y acceso, tests y CI.
-
-Este repositorio es una copia limpia del original, sin su historial de commits.
