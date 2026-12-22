@@ -22,6 +22,7 @@ export const getMyProfile = async (req: Request, res: Response): Promise<any> =>
       telefono:  user.telefono,
       nombre:    esCliente ? user.cliente?.nombre          : user.empresa?.razon_social,
       apellidos: esCliente ? user.cliente?.apellidos       : user.empresa?.persona_contacto,
+      validada:  req.usuario?.validada,
     });
   } catch (error) {
     logger.error({ error }, '[getMyProfile]');

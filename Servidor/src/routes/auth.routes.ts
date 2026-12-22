@@ -34,12 +34,12 @@ const router = Router();
  *     responses:
  *       200:
  *         description: Login correcto
+ *       400:
+ *         description: Falta el correo o la contraseña
  *       401:
- *         description: Contraseña incorrecta
+ *         description: Correo o contraseña incorrectos (no se indica cuál)
  *       403:
- *         description: Cuenta bloqueada o rechazada
- *       404:
- *         description: Usuario no encontrado
+ *         description: Cuenta bloqueada o rechazada (solo con la contraseña correcta)
  *       500:
  *         description: Error interno del servidor
  */

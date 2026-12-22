@@ -25,7 +25,7 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { getErrorMessage, getFieldErrors } from '../utils/errors';
-import { clearStoredSession, useStoredUser } from '../utils/auth';
+import { clearStoredSession, getStoredToken, setStoredSession, useStoredUser } from '../utils/auth';
 import Logo from '../components/Logo';
 import EstadoFestivalChip from '../components/EstadoFestivalChip';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -484,23 +484,41 @@ const DataItem = ({ emoji, label, value }: DataItemProps) => (
 
 // ─── Pantalla de verificación pendiente ───────────────────────────────────────
 
-const PendienteDeVerificacion = ({ onLogout }: { onLogout: () => void }) => (
-  <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-    <Container maxWidth="xs">
-      <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
-        <Logo size="md" showSlogan={false} />
-      </Box>
-      <Paper elevation={0} sx={{ p: 3, border: '1px solid', borderColor: 'divider', textAlign: 'center' }}>
-        <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>Cuenta pendiente de verificación</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-          Un administrador revisará tu solicitud antes de que puedas operar en la plataforma.
-          Te notificaremos cuando sea aprobada.
-        </Typography>
-        <Button variant="outlined" size="small" onClick={onLogout}>Cerrar sesión</Button>
-      </Paper>
-    </Container>
-  </Box>
-);
+const PendienteDeVerificacion = ({ onLogout }: { onLogout: () => void }) => {
+  const user = useStoredUser();
+
+  // La sesión guarda el estado del último login. Se pregunta al servidor por si
+  // la empresa ya está verificada, para no obligarla a volver a entrar.
+  useEffect(() => {
+    api
+      .get<{ validada: boolean }>('/usuarios/me')
+      .then((res) => {
+        const token = getStoredToken();
+        if (res.data.validada && token && user) {
+          setStoredSession(token, { ...user, validada: true });
+        }
+      })
+      .catch(() => { /* sigue pendiente */ });
+  }, [user]);
+
+  return (
+    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <Container maxWidth="xs">
+        <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
+          <Logo size="md" showSlogan={false} />
+        </Box>
+        <Paper elevation={0} sx={{ p: 3, border: '1px solid', borderColor: 'divider', textAlign: 'center' }}>
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>Cuenta pendiente de verificación</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Un administrador revisará tu solicitud antes de que puedas operar en la plataforma.
+            Te notificaremos cuando sea aprobada.
+          </Typography>
+          <Button variant="outlined" size="small" onClick={onLogout}>Cerrar sesión</Button>
+        </Paper>
+      </Container>
+    </Box>
+  );
+};
 
 // ─── Página principal ─────────────────────────────────────────────────────────
 
@@ -528,7 +546,7 @@ const EmpresaPage = () => {
   useEffect(() => {
     if (!user?.validada) return;
     void cargar();
-  }, []);
+  }, [user?.validada]);
 
   const cargar = async (): Promise<void> => {
     setCargando(true);

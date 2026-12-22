@@ -18,7 +18,7 @@ const router = Router();
  *     description: >
  *       Devuelve los datos básicos del usuario autenticado. Si el usuario es CLIENTE,
  *       devuelve nombre y apellidos del cliente. Si es EMPRESA, devuelve la razón social
- *       y la persona de contacto. No devuelve contraseña ni información sensible.
+ *       y la persona de contacto. Indica también si la cuenta está validada. No devuelve contraseña ni información sensible.
  *     security:
  *       - bearerAuth: []
  *     responses:

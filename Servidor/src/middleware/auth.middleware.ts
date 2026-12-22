@@ -1,7 +1,8 @@
 import type { Request, Response, NextFunction } from 'express';
 import passport from '../lib/passport.js';
 
-export interface TokenPayload {
+// Datos de la cuenta leídos de la base de datos en cada petición (ver lib/passport.ts).
+export interface UsuarioAutenticado {
   id: number;
   rol: 'ADMIN' | 'EMPRESA' | 'CLIENTE';
   bloqueado: boolean;
@@ -11,12 +12,12 @@ export interface TokenPayload {
 declare global {
   namespace Express {
     interface Request {
-      usuario?: TokenPayload;
+      usuario?: UsuarioAutenticado;
     }
-    // Passport tipa req.user con esta interfaz. Lo igualamos a TokenPayload
+    // Passport tipa req.user con esta interfaz. Lo igualamos a UsuarioAutenticado
     // para que cualquier acceso vía req.user también esté tipado correctamente,
     // aunque en el código del proyecto se sigue usando req.usuario.
-    interface User extends TokenPayload {}
+    interface User extends UsuarioAutenticado {}
   }
 }
 
@@ -25,10 +26,11 @@ declare global {
  *
  * Internamente delega en `passport.authenticate('jwt', { session: false })` y
  * usa un callback personalizado para:
- *   - Devolver 401 con mensaje claro cuando el token falta, está mal firmado
- *     o ha expirado.
- *   - Devolver 403 si la cuenta del usuario está marcada como bloqueada.
- *   - Mantener la convención del proyecto: el payload se asigna a `req.usuario`
+ *   - Devolver 401 con mensaje claro cuando el token falta, está mal firmado,
+ *     ha expirado o su cuenta ya no existe.
+ *   - Devolver 403 si la cuenta está bloqueada en la base de datos, aunque el
+ *     token siga siendo válido.
+ *   - Mantener la convención del proyecto: la cuenta se asigna a `req.usuario`
  *     (no a `req.user`) para que los controllers existentes no necesiten
  *     cambios.
  */
@@ -36,7 +38,7 @@ export function verificarToken(req: Request, res: Response, next: NextFunction):
   passport.authenticate(
     'jwt',
     { session: false },
-    (err: Error | null, user: TokenPayload | false, info: unknown) => {
+    (err: Error | null, user: UsuarioAutenticado | false, info: unknown) => {
       if (err) {
         return next(err);
       }

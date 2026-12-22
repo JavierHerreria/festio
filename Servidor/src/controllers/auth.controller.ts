@@ -109,6 +109,10 @@ export const registerCompany = async (req: Request, res: Response): Promise<any>
 // CONTROLADOR DE LOGIN
 // ==========================================
 
+// Se compara contra este hash cuando el correo no existe, para que la respuesta
+// tarde lo mismo que con una contraseña incorrecta.
+const HASH_SIN_USUARIO = bcrypt.hashSync('sin-usuario', 10);
+
 export const login = async (req: Request, res: Response): Promise<any> => {
   const { correo, password } = req.body ?? {};
 
@@ -122,13 +126,14 @@ export const login = async (req: Request, res: Response): Promise<any> => {
       include: { cliente: true, empresa: true } 
     });
 
-    if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
+    // Misma respuesta si falla el correo o la contraseña, para no revelar qué
+    // cuentas existen.
+    const validPassword = await bcrypt.compare(password, user?.contrasenia ?? HASH_SIN_USUARIO);
+    if (!user || !validPassword) {
+      return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
+    }
 
-    // Validar contraseña
-    const validPassword = await bcrypt.compare(password, user.contrasenia);
-    if (!validPassword) return res.status(401).json({ error: 'Contraseña incorrecta' });
-
-    // Bloqueos
+    // El bloqueo solo se comunica a quien conoce la contraseña
     if (user.bloqueada) {
       return res.status(403).json({ error: 'Acceso denegado: Tu cuenta está bloqueada o ha sido rechazada.' });
     }
@@ -139,21 +144,15 @@ export const login = async (req: Request, res: Response): Promise<any> => {
     if (user.rol === 'CLIENTE') nombreMostrar = user.cliente?.nombre || 'Cliente';
     if (user.rol === 'EMPRESA') nombreMostrar = user.empresa?.razon_social || 'Empresa';
 
-    const payload = {
-      id: user.id,
-      rol: user.rol,
-      bloqueado: user.bloqueada,
-      validada: user.rol === 'EMPRESA' ? (user.empresa?.verificacion ?? false) : true,
-    };
-
-    const token = jwt.sign(payload, process.env.JWT_SECRET!, { expiresIn: '8h' });
+    // El token solo identifica la cuenta. El resto se consulta en cada petición.
+    const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET!, { expiresIn: '8h' });
 
     res.json({
       token,
       nombre: nombreMostrar,
       rol: user.rol,
       correo: user.correo,
-      validada: payload.validada,
+      validada: user.rol === 'EMPRESA' ? (user.empresa?.verificacion ?? false) : true,
     });
 
   } catch (error) {
