@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model artista {
+  id_artista       Int                @id @default(autoincrement())
+  id_spotify       String?            @unique @db.VarChar(255)
+  nombre           String             @db.VarChar(255)
+  popularidad      Int?
+  imagen_url       String?
+  seguidores       Int?
+  generos          String?
+  festival_artista festival_artista[]
+
+  @@index([nombre], map: "idx_artista_nombre")
+}
+
+model cliente {
+  id_usuario Int      @id
+  nombre     String   @db.VarChar(100)
+  apellidos  String   @db.VarChar(150)
+  dni        String   @unique @db.VarChar(20)
+  fecha_nac  DateTime @db.Date
+  usuario    usuario  @relation(fields: [id_usuario], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_cliente_usuario")
+  compra     compra[]
+}
+
+model compra {
+  id_compra      Int          @id @default(autoincrement())
+  id_cliente     Int?
+  id_tipo_abono  Int?
+  fecha          DateTime     @db.Timestamp(6)
+  cantidad       Int
+  compra_total   Decimal      @db.Decimal(10, 2)
+  estado         EstadoCompra
+  id_transaccion String?      @unique @db.VarChar(255)
+  cardlast4      String?      @db.VarChar(4)
+  tipo_abono     abono?       @relation(fields: [id_tipo_abono], references: [id_tipo_abono], onUpdate: NoAction, map: "fk_compra_abono")
+  cliente        cliente?     @relation(fields: [id_cliente], references: [id_usuario], onUpdate: NoAction, map: "fk_compra_cliente")
+  entrada        entrada[]
+
+  @@index([id_tipo_abono], map: "idx_compra_abono")
+  @@index([id_cliente], map: "idx_compra_cliente")
+}
+
+model empresa {
+  id_usuario       Int        @id
+  cif              String     @unique @db.VarChar(20)
+  razon_social     String     @db.VarChar(255)
+  domicilio        String     @db.VarChar(255)
+  persona_contacto String     @db.VarChar(150)
+  verificacion     Boolean    @default(false)
+  usuario          usuario    @relation(fields: [id_usuario], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_empresa_usuario")
+  festival         festival[]
+}
+
+model entrada {
+  id_entrada Int     @id @default(autoincrement())
+  id_compra  Int
+  codigo_qr  String  @unique @db.VarChar(255)
+  saldo      Decimal @default(0.00) @db.Decimal(10, 2)
+  compra     compra  @relation(fields: [id_compra], references: [id_compra], onDelete: Cascade, onUpdate: NoAction, map: "fk_entrada_compra")
+
+  @@index([id_compra], map: "idx_entrada_compra")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model festival {
+  id_festival      Int                @id @default(autoincrement())
+  id_empresa       Int
+  nombre           String             @db.VarChar(255)
+  descripcion      String?
+  ubicacion        String?            @db.VarChar(255)
+  aforo            Int
+  estado           EstadoFestival     @default(BORRADOR)
+  fecha_ini        DateTime           @db.Timestamp(6)
+  fecha_fin        DateTime           @db.Timestamp(6)
+  abono            abono[]
+  empresa          empresa            @relation(fields: [id_empresa], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_festival_empresa")
+  festival_artista festival_artista[]
+
+  @@index([id_empresa], map: "idx_festival_empresa")
+  @@index([estado], map: "idx_festival_estado")
+}
+
+model festival_artista {
+  id_festival Int
+  id_artista  Int
+  artista     artista  @relation(fields: [id_artista], references: [id_artista], onDelete: Cascade, onUpdate: NoAction, map: "fk_festival_artista_artista")
+  festival    festival @relation(fields: [id_festival], references: [id_festival], onDelete: Cascade, onUpdate: NoAction, map: "fk_festival_artista_festival")
+
+  @@id([id_festival, id_artista])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model usuario {
+  id          Int      @id @default(autoincrement())
+  correo      String   @unique @db.VarChar(255)
+  contrasenia String   @db.VarChar(255)
+  rol         Rol
+  telefono    String?  @db.VarChar(20)
+  bloqueada   Boolean  @default(false)
+  cliente     cliente?
+  empresa     empresa?
+
+  @@index([correo], map: "idx_usuario_correo")
+  @@index([rol], map: "idx_usuario_rol")
+}
+
+model abono {
+  id_tipo_abono Int      @id @default(autoincrement())
+  id_festival   Int
+  tipo_abono    String   @db.VarChar(100)
+  descripcion   String?  @default("Acceso al evento")
+  precio        Decimal  @db.Decimal(10, 2)
+  stock         Int
+  festival      festival @relation(fields: [id_festival], references: [id_festival], onDelete: Cascade, onUpdate: NoAction, map: "fk_abono_festival")
+  compra        compra[]
+
+  @@index([id_festival], map: "idx_abono_festival")
+}
+
+enum EstadoCompra {
+  APROBADA
+  RECHAZADA
+  REEMBOLSADA
+}
+
+enum EstadoFestival {
+  BORRADOR
+  ACTIVO
+  CANCELADO
+  FINALIZADO
+}
+
+enum Rol {
+  ADMIN
+  CLIENTE
+  EMPRESA
+}
