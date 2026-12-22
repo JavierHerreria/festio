@@ -1,6 +1,11 @@
 import { Prisma, EstadoCompra, EstadoFestival } from '@prisma/client';
 import prisma from '../lib/prisma.js';
-import { chargePayment, refundPayment } from './payment.service.js';
+import {
+  chargePayment,
+  refundPayment,
+  type ApprovedPaymentResponse,
+  type ChargePaymentResponse,
+} from './payment.service.js';
 import { aplicarFinalizacionLazy } from './festival.service.js';
 import { logger } from '../lib/logger.js';
 
@@ -46,52 +51,102 @@ export const comprarAbono = async (
     throw new AppError(409, 'Solo se pueden comprar abonos de festivales activos');
   }
 
-  if (abono.stock < input.cantidad) {
-    throw new AppError(409, 'No hay stock suficiente para la cantidad solicitada');
-  }
-
   const precioUnitario = toNumber(abono.precio);
   const compraTotal = Number((precioUnitario * input.cantidad).toFixed(2));
 
-  const pago = await chargePayment({
-    cardHolder: input.cardHolder,
-    cardNumber: input.cardNumber,
-    expiryDate: input.expiryDate,
-    cvv: input.cvv,
-    amount: compraTotal,
-    currency: 'EUR',
-  });
+  // El orden importa: primero se reserva el stock y después se cobra. Así nadie
+  // paga por una entrada que ya se ha llevado otro.
+  const idCompra = await reservarCompra(idCliente, input, compraTotal);
+  const pago = await cobrarCompra(idCompra, input, compraTotal);
 
-  if (pago.status === 'declined') {
-    throw new AppError(402, 'La pasarela ha rechazado el pago');
+  try {
+    return await confirmarCompra(idCompra, input.cantidad, pago);
+  } catch (error) {
+    logger.error(
+      { err: error, idCompra, idTransaccion: pago.transactionId },
+      '[comprarAbono] Cobro aprobado, pero falló la confirmación. Se pide la devolución'
+    );
+    await compensarCobro(idCompra, pago);
+    throw new AppError(
+      500,
+      'No se pudo completar la compra. Hemos solicitado la devolución del cobro.'
+    );
   }
+};
 
-  const compra = await prisma.$transaction(async (tx) => {
+// Descuenta el stock y crea la compra PENDIENTE. La condición y el descuento van
+// en la misma sentencia, así que dos compras a la vez no pueden llevarse la
+// misma entrada.
+const reservarCompra = (
+  idCliente: number,
+  input: ComprarAbonoInput,
+  compraTotal: number
+): Promise<number> =>
+  prisma.$transaction(async (tx) => {
     const abonoActualizado = await tx.abono.updateMany({
       where: {
         id_tipo_abono: input.id_tipo_abono,
-        stock: {
-          gte: input.cantidad,
-        },
+        stock: { gte: input.cantidad },
+        festival: { estado: EstadoFestival.ACTIVO },
       },
-      data: {
-        stock: {
-          decrement: input.cantidad,
-        },
-      },
+      data: { stock: { decrement: input.cantidad } },
     });
 
     if (abonoActualizado.count !== 1) {
-      throw new AppError(409, 'No hay stock suficiente para completar la compra');
+      throw new AppError(409, 'No hay stock suficiente para la cantidad solicitada');
     }
 
-    const nuevaCompra = await tx.compra.create({
+    const compra = await tx.compra.create({
       data: {
         id_cliente: idCliente,
         id_tipo_abono: input.id_tipo_abono,
         fecha: new Date(),
         cantidad: input.cantidad,
         compra_total: new Prisma.Decimal(compraTotal),
+        estado: EstadoCompra.PENDIENTE,
+      },
+    });
+    return compra.id_compra;
+  });
+
+// Cobra fuera de cualquier transacción, para no retener filas bloqueadas de la
+// base de datos mientras responde la pasarela.
+const cobrarCompra = async (
+  idCompra: number,
+  input: ComprarAbonoInput,
+  compraTotal: number
+): Promise<ApprovedPaymentResponse> => {
+  let pago: ChargePaymentResponse;
+  try {
+    pago = await chargePayment({
+      cardHolder: input.cardHolder,
+      cardNumber: input.cardNumber,
+      expiryDate: input.expiryDate,
+      cvv: input.cvv,
+      amount: compraTotal,
+      currency: 'EUR',
+    });
+  } catch (error) {
+    await rechazarCompra(idCompra);
+    throw error;
+  }
+
+  if (pago.status === 'declined') {
+    await rechazarCompra(idCompra);
+    throw new AppError(402, 'La pasarela ha rechazado el pago');
+  }
+  return pago;
+};
+
+const confirmarCompra = (
+  idCompra: number,
+  cantidad: number,
+  pago: ApprovedPaymentResponse
+) =>
+  prisma.$transaction(async (tx) => {
+    await tx.compra.update({
+      where: { id_compra: idCompra, estado: EstadoCompra.PENDIENTE },
+      data: {
         estado: EstadoCompra.APROBADA,
         id_transaccion: pago.transactionId,
         cardlast4: pago.cardLast4,
@@ -99,30 +154,83 @@ export const comprarAbono = async (
     });
 
     await tx.entrada.createMany({
-      data: Array.from({ length: input.cantidad }, (_, index) => ({
-        id_compra: nuevaCompra.id_compra,
+      data: Array.from({ length: cantidad }, (_, index) => ({
+        id_compra: idCompra,
         codigo_qr: `${pago.transactionId}-${index + 1}`,
         saldo: new Prisma.Decimal(0),
       })),
     });
 
     return tx.compra.findUniqueOrThrow({
-      where: {
-        id_compra: nuevaCompra.id_compra,
-      },
+      where: { id_compra: idCompra },
       include: {
-        tipo_abono: {
-          include: {
-            festival: true,
-          },
-        },
+        tipo_abono: { include: { festival: true } },
         entrada: true,
       },
     });
   });
 
-  return compra;
+// Pasa la compra de PENDIENTE a RECHAZADA y devuelve el stock reservado. Si esto
+// falla solo se registra: quien llama ya tiene un error que comunicar.
+const rechazarCompra = async (
+  idCompra: number,
+  datosCobro: { id_transaccion?: string; cardlast4?: string } = {}
+): Promise<void> => {
+  try {
+    await prisma.$transaction(async (tx) => {
+      const compra = await tx.compra.update({
+        where: { id_compra: idCompra, estado: EstadoCompra.PENDIENTE },
+        data: { estado: EstadoCompra.RECHAZADA, ...datosCobro },
+      });
+
+      await tx.abono.updateMany({
+        where: { id_tipo_abono: compra.id_tipo_abono ?? -1 },
+        data: { stock: { increment: compra.cantidad } },
+      });
+    });
+  } catch (error) {
+    logger.error(
+      { err: error, idCompra },
+      '[rechazarCompra] No se pudo liberar el stock. La compra sigue PENDIENTE'
+    );
+  }
 };
+
+// Devuelve un cobro que no se ha podido convertir en entradas. Si la devolución
+// también falla, la compra queda PENDIENTE con su transacción para revisarla.
+const compensarCobro = async (
+  idCompra: number,
+  pago: ApprovedPaymentResponse
+): Promise<void> => {
+  const datosCobro = {
+    id_transaccion: pago.transactionId,
+    cardlast4: pago.cardLast4,
+  };
+
+  try {
+    await refundPayment(pago.transactionId);
+  } catch (error) {
+    logger.error(
+      { err: error, idCompra, idTransaccion: pago.transactionId },
+      '[compensarCobro] Falló la devolución. Hay un cobro sin entradas que revisar a mano'
+    );
+    try {
+      await prisma.compra.update({ where: { id_compra: idCompra }, data: datosCobro });
+    } catch (errorGuardado) {
+      logger.error(
+        { err: errorGuardado, idCompra, idTransaccion: pago.transactionId },
+        '[compensarCobro] No se pudo guardar la transacción pendiente de revisar'
+      );
+    }
+    throw new AppError(
+      500,
+      'No se pudo completar la compra ni devolver el cobro. Contacta con soporte.'
+    );
+  }
+
+  await rechazarCompra(idCompra, datosCobro);
+};
+
 export const obtenerHistoricoAbonos = async (idCliente: number) => {
   const compras = await prisma.compra.findMany({
     where: {
@@ -229,57 +337,86 @@ export const solicitarDevolucionAbono = async (
     throw new AppError(409, 'La compra no tiene transacción asociada');
   }
 
-  try {
-  await refundPayment(compra.id_transaccion);
-} catch (error) {
-  logger.error(
-    { error },
-    '[solicitarDevolucionAbono] Error en pasarela de devolución'
-  );
-
-  throw new AppError(
-    502,
-    'No se pudo tramitar la devolución con la pasarela externa. La compra no ha sido modificada.'
-  );
-}
-
   const idTipoAbono = compra.tipo_abono.id_tipo_abono;
 
-  const compraReembolsada = await prisma.$transaction(async (tx) => {
-    const updatedCompra = await tx.compra.update({
-      where: {
-        id_compra: idCompra,
-      },
-      data: {
-        estado: EstadoCompra.REEMBOLSADA,
-      },
-    });
-
-    await tx.abono.update({
-      where: {
-        id_tipo_abono: idTipoAbono,
-      },
-      data: {
-        stock: {
-          increment: compra.cantidad,
-        },
-      },
-    });
-
-    return tx.compra.findUniqueOrThrow({
-      where: {
-        id_compra: updatedCompra.id_compra,
-      },
-      include: {
-        tipo_abono: {
-          include: {
-            festival: true,
-          },
-        },
-        entrada: true,
-      },
-    });
+  // Solo una petición puede reclamar la devolución: el cambio de estado exige
+  // que la compra siga APROBADA. El stock se devuelve en la misma transacción,
+  // así que tras el reembolso no queda nada pendiente de guardar.
+  await cambiarEstadoDevolucion({
+    idCompra,
+    idTipoAbono,
+    desde: EstadoCompra.APROBADA,
+    hasta: EstadoCompra.REEMBOLSADA,
+    stock: compra.cantidad,
   });
 
-  return compraReembolsada;
+  try {
+    await refundPayment(compra.id_transaccion);
+  } catch (error) {
+    logger.error(
+      { err: error, idCompra },
+      '[solicitarDevolucionAbono] Error en pasarela de devolución'
+    );
+
+    try {
+      await cambiarEstadoDevolucion({
+        idCompra,
+        idTipoAbono,
+        desde: EstadoCompra.REEMBOLSADA,
+        hasta: EstadoCompra.APROBADA,
+        stock: -compra.cantidad,
+      });
+    } catch (errorDeshacer) {
+      logger.error(
+        { err: errorDeshacer, idCompra, idTransaccion: compra.id_transaccion },
+        '[solicitarDevolucionAbono] La compra consta como REEMBOLSADA, pero no se ha devuelto el dinero'
+      );
+      throw new AppError(
+        500,
+        'No se pudo tramitar la devolución. Contacta con soporte.'
+      );
+    }
+
+    throw new AppError(
+      502,
+      'No se pudo tramitar la devolución con la pasarela externa. La compra no ha sido modificada.'
+    );
+  }
+
+  return prisma.compra.findUniqueOrThrow({
+    where: { id_compra: idCompra },
+    include: {
+      tipo_abono: { include: { festival: true } },
+      entrada: true,
+    },
+  });
 };
+
+const cambiarEstadoDevolucion = ({
+  idCompra,
+  idTipoAbono,
+  desde,
+  hasta,
+  stock,
+}: {
+  idCompra: number;
+  idTipoAbono: number;
+  desde: EstadoCompra;
+  hasta: EstadoCompra;
+  stock: number;
+}): Promise<void> =>
+  prisma.$transaction(async (tx) => {
+    const cambio = await tx.compra.updateMany({
+      where: { id_compra: idCompra, estado: desde },
+      data: { estado: hasta },
+    });
+
+    if (cambio.count !== 1) {
+      throw new AppError(409, 'Solo se pueden devolver compras aprobadas');
+    }
+
+    await tx.abono.update({
+      where: { id_tipo_abono: idTipoAbono },
+      data: { stock: { increment: stock } },
+    });
+  });

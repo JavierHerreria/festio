@@ -43,7 +43,9 @@ const router = Router();
  *       404:
  *         description: Abono no encontrado
  *       409:
- *         description: Festival no activo o stock insuficiente
+ *         description: Festival no activo o stock insuficiente. No se cobra nada
+ *       503:
+ *         description: Pasarela de pago no disponible
  *       500:
  *         description: Error interno
  */
@@ -106,6 +108,8 @@ router.get('/historico', verificarToken, soloCliente, obtenerHistoricoAbonosCont
  *         description: Compra no encontrada
  *       409:
  *         description: La compra no se puede devolver
+ *       502:
+ *         description: La pasarela no ha podido tramitar la devolución
  *       500:
  *         description: Error interno
  */

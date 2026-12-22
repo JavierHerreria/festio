@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "EstadoCompra" ADD VALUE 'PENDIENTE' BEFORE 'APROBADA';

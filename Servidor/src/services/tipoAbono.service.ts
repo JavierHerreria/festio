@@ -1,4 +1,4 @@
-import { Prisma, EstadoFestival } from '@prisma/client';
+import { Prisma, EstadoCompra, EstadoFestival } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 
 export class AppError extends Error {
@@ -174,7 +174,11 @@ export const eliminarTipoAbono = async (
     where: { id_tipo_abono },
     include: {
       festival: true,
-      compra: { select: { id_compra: true } },
+      // Una compra rechazada no es una venta y no impide borrar el tipo de abono.
+      compra: {
+        where: { estado: { not: EstadoCompra.RECHAZADA } },
+        select: { id_compra: true },
+      },
     },
   });
 

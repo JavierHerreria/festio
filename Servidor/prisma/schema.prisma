@@ -126,6 +126,7 @@ model abono {
 }
 
 enum EstadoCompra {
+  PENDIENTE
   APROBADA
   RECHAZADA
   REEMBOLSADA

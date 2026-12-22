@@ -5,7 +5,7 @@
 
 export type EstadoFestival = 'BORRADOR' | 'ACTIVO' | 'CANCELADO' | 'FINALIZADO';
 
-export type EstadoCompra = 'APROBADA' | 'RECHAZADA' | 'REEMBOLSADA';
+export type EstadoCompra = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'REEMBOLSADA';
 
 export type Festival = {
   id_festival: number;
